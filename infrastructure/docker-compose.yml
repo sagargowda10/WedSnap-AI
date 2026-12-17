@@ -1,0 +1,39 @@
+version: "3.9"
+
+services:
+  wedsnap-app:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      NODE_ENV: "production"
+      APP_URL: "http://localhost:3000"
+      GEMINI_API_KEY: "${GEMINI_API_KEY}"
+      JWT_SECRET: "${JWT_SECRET}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USER: "${SMTP_USER:-}"
+      SMTP_PASS: "${SMTP_PASS:-}"
+    volumes:
+      - wedsnap_data:/app/data
+    restart: unless-stopped
+
+  # Optional production PostgreSQL + pgvector service matching database/schema.sql
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: wedsnap
+      POSTGRES_USER: wedsnap
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-changeme_in_prod}"
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ../database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+
+volumes:
+  wedsnap_data:
+  pg_data:

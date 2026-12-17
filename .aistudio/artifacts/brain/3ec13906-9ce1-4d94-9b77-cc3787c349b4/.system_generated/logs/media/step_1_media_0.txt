@@ -1,0 +1,1269 @@
+# MASTER PROJECT PROMPT — WEDSNAP AI
+## AI-Powered Wedding Photography Retrieval, Face Recognition, Anti-Spoofing and Smart Photo Distribution Platform
+
+### 1. PROJECT OVERVIEW
+
+Build a complete, production-oriented web application named **WedSnap AI**.
+
+WedSnap AI is an AI-powered wedding photography platform that allows wedding photographers to upload thousands of wedding photographs and enables attendees to securely find and retrieve their own photographs through live webcam face recognition.
+
+Attendees should not need to install a mobile application or upload a reference photograph through Google Forms.
+
+Instead, they scan a QR code at the wedding, open a responsive website, allow camera access, complete an AI-powered liveness verification process, and receive a personalized gallery containing photographs in which they appear.
+
+The platform must use a multi-agent architecture with LangGraph to coordinate face detection, liveness verification, identity matching, gallery generation, delivery, security and analytics.
+
+The application must contain two separate interfaces:
+
+1. **Attendee Website:** For wedding guests to verify their identity and access their photographs.
+2. **Admin Dashboard:** For photographers and administrators to manage events, photographs, attendees, face recognition, AI agents, security, database records and access history.
+
+The final application must be responsive, secure, scalable, easy to use and visually polished.
+
+---
+
+# 2. TECHNOLOGY STACK
+
+Use the following technologies:
+
+### Frontend
+- React.js
+- Tailwind CSS
+- Responsive design for mobile, tablet and desktop
+- Camera access through browser MediaDevices API
+- WebSocket or suitable real-time communication where required
+- QR code scanning and event access interface
+
+### Backend
+- Python
+- FastAPI
+- REST APIs
+- WebSocket endpoints where necessary
+- JWT/session-based authentication
+- Role-based access control
+
+### Artificial Intelligence and Computer Vision
+- OpenCV
+- MediaPipe Face Landmarker for face landmarks and head-pose estimation
+- SCRFD or RetinaFace for face detection
+- A commercially licensed ArcFace-compatible face recognition model
+- A suitable passive face anti-spoofing model
+- Face alignment and embedding extraction
+- Similarity scoring and calibrated confidence thresholds
+
+### Database and Storage
+- PostgreSQL
+- pgvector for face embedding similarity search
+- Redis for caching, queues or temporary session state
+- AWS S3 or compatible private object storage for photographs and ZIP files
+
+### AI Agent Framework
+- LangGraph
+- LangChain where useful
+- Tool-based agents with narrowly scoped permissions
+- Structured agent outputs
+- Agent execution logging
+
+### Background Processing
+- Apache Kafka for event-driven asynchronous workflows
+- Background workers for face processing, ZIP generation and email delivery
+- Retry and dead-letter handling
+
+### Email
+- Gmail API or a suitable transactional email provider
+- OAuth-based Gmail integration where applicable
+- Secure email delivery and delivery-status tracking
+
+### Deployment and Monitoring
+- Docker
+- Docker Compose for local development
+- Prometheus and Grafana where appropriate
+- Structured application logging
+- Error monitoring and health checks
+
+Use stable, compatible versions and document all dependencies.
+
+Important: Verify commercial licensing for all pretrained face-recognition and anti-spoofing model weights before production deployment. Do not assume that an open-source library's license also covers its pretrained weights.
+
+---
+
+# 3. PHOTOGRAPHER / ADMIN EVENT MANAGEMENT
+
+Create an admin authentication system.
+
+After logging in, the photographer should be able to:
+
+1. Create a new wedding event.
+2. Enter the event name.
+3. Enter the wedding date.
+4. Enter the venue.
+5. Add event descriptions and other relevant details.
+6. Upload multiple photographs in bulk.
+7. Upload photographs using drag-and-drop.
+8. View upload progress.
+9. View the total number of uploaded photographs.
+10. Delete or replace photographs with proper audit logging.
+11. Start or pause face processing.
+12. View processing status.
+13. Generate a unique QR code for each event.
+14. Download and print the QR code.
+15. Enable or disable attendee access.
+16. Set event-specific access expiration and retention policies.
+
+Each event must have a unique identifier and a unique attendee-access URL.
+
+The QR code should open the correct wedding event automatically.
+
+---
+
+# 4. AUTOMATIC FACE DETECTION AND PHOTO PROCESSING
+
+When the photographer uploads wedding photographs, the backend should automatically process them.
+
+Processing workflow:
+
+1. Validate the uploaded image.
+2. Extract image metadata.
+3. Detect all faces in the photograph.
+4. Detect multiple faces separately.
+5. Align and normalize each detected face.
+6. Generate a face embedding using the selected recognition model.
+7. Store the embedding in PostgreSQL with pgvector.
+8. Store the photograph's metadata and private storage location.
+9. Link each detected face to its original photograph.
+10. Record processing status and errors.
+
+One photograph may contain multiple people. Therefore, each detected face must have its own embedding and reference to the original photograph.
+
+Store information such as:
+
+- Photo ID
+- Event ID
+- Face ID
+- Face embedding
+- Bounding box
+- Detection confidence
+- Model version
+- Image storage path
+- Processing timestamp
+
+Do not store duplicate embeddings unnecessarily.
+
+Use background workers and Kafka for large-scale processing. Upload requests should not wait for all face processing to finish.
+
+The admin dashboard must display processing progress, failed photographs and retry options.
+
+---
+
+# 5. ATTENDEE WEBSITE AND QR CODE ACCESS
+
+Create a beautiful, mobile-first attendee website.
+
+When an attendee scans the wedding QR code:
+
+1. Open the WedSnap AI website.
+2. Identify the event from the QR code.
+3. Display the wedding event name and details.
+4. Explain how face verification works.
+5. Explain how biometric data will be processed and retained.
+6. Obtain explicit informed consent before activating the camera.
+7. Request camera permission.
+8. Start the live face verification process.
+
+The attendee should not need to install an app.
+
+The attendee should not need to upload a reference photograph.
+
+Do not use Google Forms for the identity-verification workflow.
+
+The website should capture a single suitable reference still or a limited set of frames required for verification, rather than continuously recording the attendee.
+
+---
+
+# 6. AI-POWERED LIVENESS DETECTION AND ANTI-SPOOFING
+
+This is one of the most important features of WedSnap AI.
+
+The system must not grant access merely because a photograph of a person resembles an attendee in the wedding album.
+
+It must verify that a real person is present in front of the camera.
+
+Create a dedicated **Liveness Agent** and an **Authorization Agent** within the LangGraph workflow.
+
+## 6.1 Guided head-movement challenge
+
+After camera permission is granted, the system should display simple instructions on the screen.
+
+The challenge should request movements in a randomized or session-specific sequence, for example:
+
+1. Tilt your face to the left.
+2. Look straight at the camera.
+3. Tilt your face to the right.
+
+Other possible challenges may include:
+
+- Slightly turn your head left.
+- Slightly turn your head right.
+- Look straight.
+- Follow a randomly selected instruction.
+
+Show visual examples and simple instructions.
+
+The system must use facial landmarks and head-pose estimation to determine whether the requested movement occurred naturally and in the correct order.
+
+Do not rely only on a fixed sequence because someone could prepare a prerecorded video of that sequence.
+
+Use a combination of active challenge-response and passive anti-spoofing.
+
+## 6.2 Anti-spoofing checks
+
+The liveness system should evaluate possible signs of:
+
+- A printed photograph being held in front of the camera.
+- Another mobile phone displaying someone's photograph.
+- A replayed video on a screen.
+- Unnatural facial movements.
+- Inconsistent face landmarks.
+- Suspicious screen reflections or display artifacts where detectable.
+- Multiple faces in the verification frame.
+- Poor lighting or blurred input.
+- Invalid or manipulated camera input where detectable.
+
+Use dedicated computer-vision anti-spoofing models and measurable signals.
+
+Do not assume head movement alone proves that the person is genuine.
+
+A sophisticated replay or deepfake may still bypass individual checks. Treat liveness as a risk-reduction measure, not a guarantee against every form of impersonation.
+
+## 6.3 Verification decision
+
+The Authorization Agent should receive structured results from the vision and liveness services.
+
+The decision must have three possible states:
+
+### GREEN — Verification successful
+
+Requirements:
+
+- Consent has been recorded.
+- A suitable face is detected.
+- The liveness challenge has passed.
+- Anti-spoofing checks meet the required threshold.
+- Face identity matching is sufficiently confident.
+- Event access permissions are valid.
+
+Only after these checks pass should the attendee's personalized gallery be opened.
+
+### RED — Verification unsuccessful
+
+Requirements:
+
+- A critical security check failed.
+- The system must block gallery access.
+- The attendee must receive a clear explanation.
+- The system must record the failed attempt.
+
+### YELLOW — Verification uncertain
+
+Requirements:
+
+- Results are inconclusive.
+- The system should request another attempt or offer an appropriate manual-review process.
+- Do not automatically grant access.
+
+Use configurable, calibrated thresholds instead of arbitrary confidence values.
+
+---
+
+# 7. THREE-POINT IRREGULARITY EXPLANATION
+
+Whenever verification fails, WedSnap AI must explain the failure using up to three specific, evidence-based reasons.
+
+Example:
+
+**Verification unsuccessful**
+
+1. Possible phone-screen or photograph presentation detected.
+2. Requested head movement was not completed correctly.
+3. Face verification confidence was below the required threshold.
+
+Other possible explanations:
+
+- Multiple faces detected.
+- Face is not clearly visible.
+- Poor lighting.
+- Camera permission denied.
+- Possible replayed video detected.
+- Liveness result inconclusive.
+- Face did not match the event's stored embeddings.
+
+Important implementation rules:
+
+- Display only the reasons actually supported by the verification results.
+- Never invent reasons.
+- Do not claim that someone committed theft or fraud merely because a check failed.
+- Distinguish detected evidence from suspected spoofing.
+- Give the attendee a retry option where appropriate.
+- Record machine-readable reason codes in the database.
+
+Create a clear verification interface with green, red and yellow states.
+
+---
+
+# 8. FACE IDENTITY MATCHING
+
+After liveness and authorization succeed:
+
+1. Select a suitable live face frame.
+2. Detect and align the face.
+3. Generate a face embedding.
+4. Search the current wedding event's embeddings using pgvector.
+5. Calculate similarity scores.
+6. Apply calibrated matching thresholds.
+7. Identify photographs containing sufficiently matching faces.
+8. Remove duplicate results.
+9. Rank results by relevance and confidence.
+10. Generate a personalized gallery.
+
+Do not allow one event's embeddings to be searched accidentally when accessing another event.
+
+If multiple possible identities are detected, do not silently select an uncertain identity. Request another attempt or manual review.
+
+The recognition system should support a human-review fallback.
+
+---
+
+# 9. ATTENDEE NAME AND EMAIL REGISTRATION
+
+After successful liveness verification and identity matching, ask the attendee to provide:
+
+- Full name
+- Email address
+
+Verify the email address using a one-time verification link or OTP before enabling email delivery.
+
+Associate the attendee with:
+
+- Event ID
+- Attendee ID
+- Recognition session ID
+- Verified email address
+- Recognition status
+- Consent record
+
+Avoid treating an unverified name or email as proof of identity.
+
+Where the same attendee returns, use a suitable secure session or verified account flow to avoid creating unnecessary duplicate attendee records.
+
+---
+
+# 10. PERSONALIZED WEDDING PHOTO GALLERY
+
+After successful authorization and matching, display a personalized gallery.
+
+The gallery should include:
+
+- Attendee name
+- Wedding event name
+- Number of matched photographs
+- Responsive photo grid
+- Photo previews
+- Full-size photo viewing
+- Individual download
+- Multi-select functionality
+- Download selected photographs
+- Download all matched photographs as a ZIP
+- Send photographs to verified email
+
+The interface should be modern, attractive and easy to use.
+
+Use lazy loading and pagination for large galleries.
+
+Photographs must be delivered through secure access-controlled URLs.
+
+Do not expose the entire wedding album to every attendee.
+
+---
+
+# 11. DOWNLOAD AND ZIP GENERATION
+
+Implement three download options.
+
+### Option A: Download Individual
+
+The attendee can download one photograph at a time.
+
+### Option B: Download Selected
+
+The attendee can select multiple photographs and download them together.
+
+### Option C: Download All
+
+The system should:
+
+1. Retrieve the attendee's authorized matched photographs.
+2. Generate a ZIP archive asynchronously.
+3. Show ZIP-generation progress.
+4. Store the ZIP temporarily in private object storage.
+5. Provide a secure download link.
+6. Record the download event.
+7. Expire temporary files according to the retention policy.
+
+Use background jobs for large ZIP files.
+
+Do not block the application while ZIP files are being generated.
+
+---
+
+# 12. SEND TO GMAIL / EMAIL DELIVERY
+
+Add a button labelled:
+
+**Send My Photos to Gmail**
+
+When clicked:
+
+1. Check that the attendee's email is verified.
+2. Generate a ZIP archive of the authorized matched photographs.
+3. Check the resulting ZIP size.
+4. If the ZIP is small enough, send it as an attachment within the provider's limits.
+5. If the ZIP is too large, upload it to private object storage.
+6. Generate a time-limited signed download link.
+7. Send the link through the email provider.
+8. Record the email delivery status.
+9. Display a confirmation message.
+
+The email should include:
+
+- Wedding event name
+- Attendee name
+- Number of photographs
+- ZIP attachment or secure download link
+- Link expiration information where applicable
+
+Track:
+
+- Email requested
+- Email queued
+- Email sent
+- Email delivered, when supported by the provider
+- Email failed
+- Retry attempts
+
+Do not claim delivery merely because an email was successfully queued.
+
+Use OAuth or secure provider credentials. Never store plain-text Gmail passwords.
+
+---
+
+# 13. MULTI-AGENT AI ARCHITECTURE USING LANGGRAPH
+
+Use LangGraph to coordinate specialized agents.
+
+Create the following agents:
+
+### Agent 1: Supervisor Agent
+
+Responsibilities:
+
+- Coordinate the complete workflow.
+- Route requests to the appropriate agents.
+- Maintain workflow state.
+- Handle retries and failure conditions.
+- Monitor agent execution.
+- Decide which workflow step should run next.
+
+### Agent 2: Vision Agent
+
+Responsibilities:
+
+- Detect faces.
+- Extract facial landmarks.
+- Align faces.
+- Generate embeddings.
+- Detect multiple faces.
+- Return structured vision results.
+
+### Agent 3: Liveness Agent
+
+Responsibilities:
+
+- Generate active head-movement challenges.
+- Validate movement sequences.
+- Evaluate passive anti-spoofing results.
+- Detect suspicious image or video presentation.
+- Return liveness results and evidence-based reason codes.
+
+### Agent 4: Authorization Agent
+
+Responsibilities:
+
+- Check consent.
+- Check session validity.
+- Validate liveness results.
+- Validate face-match confidence.
+- Check event permissions.
+- Return GREEN, RED or YELLOW authorization status.
+
+This agent must not replace backend security enforcement.
+
+### Agent 5: Matching Agent
+
+Responsibilities:
+
+- Search pgvector.
+- Retrieve relevant event photographs.
+- Calculate and evaluate similarity scores.
+- Apply matching thresholds.
+- Return authorized photo matches.
+
+### Agent 6: Gallery Agent
+
+Responsibilities:
+
+- Create personalized galleries.
+- Organize matched photographs.
+- Handle gallery pagination.
+- Prepare selected photo lists.
+
+### Agent 7: Delivery Agent
+
+Responsibilities:
+
+- Generate ZIP files.
+- Handle selected and complete downloads.
+- Upload large archives.
+- Generate secure signed links.
+- Coordinate email delivery.
+- Track delivery status.
+
+### Agent 8: Analytics Agent
+
+Responsibilities:
+
+- Analyze event access.
+- Track attendee activity.
+- Calculate photo usage statistics.
+- Track successful and failed verification attempts.
+- Prepare admin reports.
+
+### Agent 9: Security and Audit Agent
+
+Responsibilities:
+
+- Analyze suspicious activity patterns.
+- Identify repeated failed attempts.
+- Monitor unusual access patterns.
+- Record security events.
+- Alert administrators about potentially suspicious activity.
+- Maintain audit information.
+
+Security must always be enforced by deterministic backend authorization, database permissions and storage access policies. An LLM agent must never be the sole security authority.
+
+All agents must use structured inputs and outputs, controlled tools and limited permissions.
+
+Do not make every database operation an LLM decision. Use ordinary Python services for deterministic operations.
+
+---
+
+# 14. LANGGRAPH WORKFLOW
+
+Implement the main workflow approximately as follows:
+
+Photographer uploads photographs
+→ Vision Agent processes photographs
+→ Embeddings are stored in PostgreSQL + pgvector
+→ Admin generates event QR code
+→ Attendee scans QR code
+→ Consent is recorded
+→ Vision Agent detects the live face
+→ Liveness Agent issues head-movement challenges
+→ Anti-spoofing checks are performed
+→ Authorization Agent evaluates results
+
+If RED:
+→ Block access
+→ Return up to three supported failure reasons
+→ Record security and access logs
+
+If YELLOW:
+→ Ask for another attempt or manual review
+→ Do not grant automatic access
+
+If GREEN:
+→ Matching Agent searches event embeddings
+→ Attendee provides name and verifies email
+→ Gallery Agent creates personalized gallery
+→ Attendee views and downloads photographs
+→ Delivery Agent handles ZIP and email delivery
+→ Analytics Agent updates statistics
+→ Security and Audit Agent records activity
+
+Use LangGraph state persistence and checkpointing where appropriate.
+
+Implement retry limits, timeouts, failure recovery and idempotency.
+
+---
+
+# 15. ADMIN DASHBOARD
+
+Create a separate, secure admin dashboard.
+
+It must contain the following sections:
+
+### A. Overview Dashboard
+
+Display:
+
+- Total wedding events
+- Total uploaded photographs
+- Total detected faces
+- Total attendees
+- Successful verifications
+- Failed verifications
+- Uncertain verification attempts
+- Total galleries generated
+- Total photographs downloaded
+- Total ZIP archives generated
+- Emails sent
+- Email failures
+- Potential spoofing alerts
+
+Include meaningful charts and recent activity.
+
+### B. Event Management
+
+Allow administrators to:
+
+- Create events.
+- Edit event information.
+- Delete events subject to retention and audit policies.
+- View uploaded photographs.
+- Monitor face processing.
+- Generate and download QR codes.
+- Manage event access.
+
+### C. Attendee Management
+
+Display:
+
+- Attendee name
+- Verified email
+- Event
+- Registration time
+- Recognition status
+- Number of matched photographs
+- Gallery status
+- Download activity
+- Email status
+
+Allow authorized administrators to disable access or investigate an attendee record.
+
+### D. Photo Management
+
+Display:
+
+- Photograph thumbnails
+- Photo ID
+- Event ID
+- Upload timestamp
+- Face-processing status
+- Number of detected faces
+- Processing errors
+
+Allow controlled deletion and reprocessing.
+
+### E. Access Logs — CRITICAL REQUIREMENT
+
+This is a mandatory feature.
+
+Whenever a person accesses their personalized photographs, the admin dashboard must show:
+
+- Attendee name
+- Attendee email
+- One reference thumbnail captured during the initial verification process
+- Event name
+- Access timestamp
+- Recognition session ID
+- Liveness result
+- Authorization result
+- Number of matched photographs
+- Gallery opened status
+- Individual downloads
+- Selected downloads
+- ZIP generation status
+- Email delivery status
+
+The reference thumbnail must come from the initial camera verification session, with informed consent.
+
+Do not ask the attendee to upload another reference photograph.
+
+Capture only the minimum suitable image required and store it securely.
+
+The administrator should be able to click an access-log record and inspect the corresponding event history.
+
+Keep the actual reference photograph in private object storage. Never expose it through a public URL.
+
+### F. Liveness and Security Monitoring
+
+Display:
+
+- Successful liveness attempts
+- Failed liveness attempts
+- Possible photo-presentation attempts
+- Possible replay attempts
+- Multiple-face detections
+- Uncertain results
+- Retry counts
+- Failure reason codes
+- Relevant confidence values
+- Time of each attempt
+
+Allow administrators to review flagged sessions.
+
+Do not label every failed verification as theft or fraud.
+
+### G. Agent Monitor
+
+Display:
+
+- Agent name
+- Workflow execution ID
+- Event ID
+- Current execution status
+- Start and completion timestamps
+- Errors
+- Retry count
+- Output status
+
+Allow authorized administrators to inspect agent execution history.
+
+### H. Database Manager
+
+Provide controlled database management features:
+
+- View events.
+- View attendees.
+- View photographs.
+- View face-embedding record counts.
+- View galleries.
+- View access logs.
+- View email logs.
+- View processing status.
+
+Do not provide unrestricted raw SQL execution through the dashboard.
+
+### I. Email Manager
+
+Display:
+
+- Recipient
+- Event
+- Number of photographs
+- ZIP size
+- Email status
+- Delivery timestamp
+- Failure reason
+
+### J. Settings and Security
+
+Include:
+
+- Admin account management
+- Role-based access control
+- Event access settings
+- Recognition threshold configuration
+- Liveness challenge settings
+- Retry limits
+- Retention settings
+- Data deletion controls
+- Audit-log settings
+- Email-provider configuration
+
+---
+
+# 16. DATABASE DESIGN
+
+Use PostgreSQL with pgvector.
+
+Create normalized tables, including:
+
+1. admin_users
+2. admin_roles
+3. events
+4. event_access_settings
+5. photos
+6. face_embeddings
+7. attendees
+8. attendee_consents
+9. recognition_sessions
+10. attendee_reference_photos
+11. liveness_challenges
+12. liveness_results
+13. authorization_decisions
+14. galleries
+15. gallery_photos
+16. access_logs
+17. download_logs
+18. zip_jobs
+19. email_logs
+20. email_delivery_logs
+21. agent_execution_logs
+22. security_alerts
+23. audit_logs
+
+Important relationships:
+
+- One event can contain many photographs.
+- One photograph can contain multiple detected faces.
+- One attendee can have multiple recognition sessions.
+- One attendee can have one or more authorized galleries.
+- One gallery can contain many photographs.
+- One recognition session can contain multiple liveness challenge records.
+- Every authorization decision must reference the relevant recognition session.
+- Every download and email action must reference the appropriate attendee and gallery.
+
+Use database migrations, foreign keys, indexes, constraints and appropriate vector indexes.
+
+Use event-level isolation and access controls.
+
+---
+
+# 17. KAFKA EVENT ARCHITECTURE
+
+Use Kafka for asynchronous event processing.
+
+Suggested topics:
+
+- photos.uploaded
+- photos.processing.started
+- photos.processed
+- photos.processing.failed
+- attendee.registered
+- recognition.started
+- liveness.completed
+- authorization.completed
+- photos.matched
+- gallery.created
+- download.requested
+- zip.generated
+- email.queued
+- email.delivered
+- email.failed
+- security.alert.created
+
+Use idempotent consumers, retries and dead-letter queues.
+
+Kafka should handle background event processing; it should not replace direct synchronous API responses where an immediate response is required.
+
+---
+
+# 18. SECURITY AND PRIVACY REQUIREMENTS
+
+This platform processes sensitive biometric information.
+
+Implement privacy and security by design.
+
+Mandatory requirements:
+
+1. Explicit informed consent before camera access.
+2. Clear explanation of why face data is collected.
+3. No continuous webcam recording.
+4. Capture only the minimum frames needed for verification.
+5. Secure storage of reference thumbnails.
+6. Encryption in transit and at rest.
+7. Strict role-based access control.
+8. Event-level data isolation.
+9. Signed, expiring photo and ZIP download links.
+10. Rate limiting and retry limits.
+11. Audit logging.
+12. Secure admin authentication.
+13. Secure API credential management.
+14. Data-retention and deletion policies.
+15. An alternative access method for attendees who do not consent to biometric verification.
+16. A process for requesting deletion of biometric data.
+17. No public access to face embeddings or reference images.
+
+Assess applicable Indian data-protection requirements, including the Digital Personal Data Protection framework and its applicable rules, before production deployment.
+
+Do not use attendee photographs or embeddings for unrelated model training.
+
+---
+
+# 19. UI AND DESIGN REQUIREMENTS
+
+The application should look like a premium wedding technology product.
+
+Design direction:
+
+- Elegant purple, white and subtle lavender color palette.
+- Modern cards and clean layouts.
+- Smooth transitions.
+- Attractive photography gallery.
+- Simple camera-verification screen.
+- Clear green, red and yellow verification states.
+- Responsive mobile-first interface.
+- Accessible text and controls.
+- Professional admin dashboard.
+- Clean charts, tables and navigation.
+
+Attendee screens should be very simple because wedding guests may not be technically experienced.
+
+Admin screens can contain more detailed controls and analytics.
+
+Avoid clutter and unnecessary technical terminology on attendee pages.
+
+---
+
+# 20. PERFORMANCE AND SCALABILITY
+
+Design for events with thousands of photographs and potentially hundreds or thousands of attendees.
+
+Requirements:
+
+- Bulk image uploads.
+- Asynchronous face processing.
+- Vector indexing.
+- Pagination.
+- Lazy loading.
+- Background ZIP generation.
+- Background email delivery.
+- Caching where appropriate.
+- Retry and recovery logic.
+- Storage lifecycle policies.
+- Database backups.
+- Monitoring and logging.
+
+The architecture should support scaling computer-vision workers independently from API servers.
+
+---
+
+# 21. REQUIRED API ENDPOINTS
+
+Design REST APIs for:
+
+### Admin
+- POST /api/admin/login
+- POST /api/events
+- GET /api/events
+- GET /api/events/{event_id}
+- PUT /api/events/{event_id}
+- POST /api/events/{event_id}/photos
+- GET /api/events/{event_id}/processing-status
+- POST /api/events/{event_id}/generate-qr
+- GET /api/admin/attendees
+- GET /api/admin/access-logs
+- GET /api/admin/security-alerts
+- GET /api/admin/agent-executions
+- GET /api/admin/analytics
+
+### Attendee
+- GET /api/public/events/{event_token}
+- POST /api/attendee/consent
+- POST /api/recognition/session
+- POST /api/recognition/challenge
+- POST /api/recognition/verify-liveness
+- POST /api/recognition/authorize
+- POST /api/recognition/match
+- POST /api/attendee/register
+- POST /api/attendee/verify-email
+- GET /api/gallery
+- GET /api/gallery/{gallery_id}/photos
+- POST /api/gallery/download-selected
+- POST /api/gallery/download-all
+- POST /api/gallery/send-email
+
+### Internal Services
+- POST /api/internal/photos/process
+- POST /api/internal/embeddings/search
+- POST /api/internal/zip/generate
+- POST /api/internal/agents/execute
+
+These are suggested routes. Adjust them where a more secure and maintainable API design is appropriate.
+
+All internal endpoints must require service authentication and must not be publicly accessible.
+
+---
+
+# 22. TESTING REQUIREMENTS
+
+Create automated tests for:
+
+### Face Recognition
+- Clear face.
+- Blurred face.
+- Different lighting.
+- Multiple faces.
+- No face detected.
+- Incorrect identity match.
+- Low-confidence match.
+
+### Liveness and Anti-Spoofing
+- Genuine live person.
+- Printed photograph.
+- Photograph displayed on another phone.
+- Replayed video.
+- Incorrect head movement.
+- Randomized challenge sequence.
+- Multiple faces.
+- Poor lighting.
+- Camera permission denied.
+- Inconclusive liveness result.
+
+### Authorization
+- Green authorization.
+- Red authorization.
+- Yellow authorization.
+- Expired session.
+- Missing consent.
+- Invalid event access.
+- Unauthorized gallery access.
+
+### Gallery and Delivery
+- Correct personalized gallery.
+- Individual download.
+- Selected download.
+- ZIP generation.
+- Large ZIP secure-link delivery.
+- Email failure and retry.
+- Duplicate job prevention.
+
+### Admin
+- Admin login.
+- Role permissions.
+- Access-log display.
+- Reference-thumbnail access restrictions.
+- Security alerts.
+- Audit logs.
+
+Use synthetic or consented test data. Do not test biometric performance using real people's photographs without appropriate authorization.
+
+---
+
+# 23. REQUIRED PROJECT STRUCTURE
+
+Organize the source code into clear modules.
+
+Suggested structure:
+
+wedSnap-ai/
+  frontend/
+    src/
+      components/
+      pages/
+      attendee/
+      admin/
+      services/
+      hooks/
+      layouts/
+      styles/
+
+  backend/
+    app/
+      api/
+      core/
+      models/
+      schemas/
+      services/
+      repositories/
+      database/
+      middleware/
+      security/
+
+  ai_engine/
+    face_detection/
+    face_recognition/
+    face_alignment/
+    liveness_detection/
+    anti_spoofing/
+    matching/
+
+  agents/
+    supervisor/
+    vision_agent/
+    liveness_agent/
+    authorization_agent/
+    matching_agent/
+    gallery_agent/
+    delivery_agent/
+    analytics_agent/
+    security_agent/
+    workflows/
+
+  workers/
+    photo_processing/
+    zip_generation/
+    email_delivery/
+
+  kafka/
+    producers/
+    consumers/
+    topics/
+
+  database/
+    migrations/
+    seeds/
+
+  tests/
+    unit/
+    integration/
+    security/
+    performance/
+
+  infrastructure/
+    docker/
+    monitoring/
+    deployment/
+
+  docs/
+    architecture.md
+    database.md
+    api.md
+    setup.md
+    privacy.md
+
+  docker-compose.yml
+  .env.example
+  README.md
+
+---
+
+# 24. DEVELOPMENT INSTRUCTIONS
+
+Build the project in phases instead of generating a huge amount of disconnected code at once.
+
+### Phase 1 — Project Foundation
+- Create frontend and backend.
+- Configure PostgreSQL.
+- Configure authentication.
+- Create database migrations.
+- Build the event-management interface.
+
+### Phase 2 — Photo Processing
+- Implement bulk photo upload.
+- Implement face detection.
+- Implement embedding extraction.
+- Store embeddings using pgvector.
+- Add processing status to the admin dashboard.
+
+### Phase 3 — Attendee Website
+- Generate event QR codes.
+- Build the attendee website.
+- Implement camera permission.
+- Build guided head-movement challenges.
+
+### Phase 4 — AI Security
+- Implement passive anti-spoofing.
+- Implement active liveness verification.
+- Implement the Liveness Agent.
+- Implement the Authorization Agent.
+- Build GREEN, RED and YELLOW outcomes.
+- Implement evidence-based three-point failure explanations.
+
+### Phase 5 — Face Matching
+- Implement event-specific vector search.
+- Calibrate matching thresholds.
+- Build human-review fallback.
+- Connect authorized matches to attendee records.
+
+### Phase 6 — Multi-Agent Architecture
+- Implement LangGraph supervisor.
+- Implement specialized agents.
+- Implement workflow state and checkpoints.
+- Integrate Kafka events.
+- Add agent execution monitoring.
+
+### Phase 7 — Personalized Gallery
+- Build photo gallery.
+- Implement individual and selected downloads.
+- Implement ZIP generation.
+
+### Phase 8 — Email Delivery
+- Integrate Gmail API or a suitable email provider.
+- Implement attachment and secure-link delivery.
+- Track email status.
+
+### Phase 9 — Admin Dashboard
+- Build analytics.
+- Build access logs with reference thumbnails.
+- Build security monitoring.
+- Build agent monitoring.
+- Build database management.
+- Build email monitoring.
+
+### Phase 10 — Production Readiness
+- Complete security tests.
+- Complete performance tests.
+- Configure Docker.
+- Configure deployment.
+- Configure backups.
+- Configure monitoring.
+- Complete privacy and retention controls.
+
+---
+
+# 25. FINAL ACCEPTANCE CRITERIA
+
+The project is complete only when the following end-to-end workflow works:
+
+1. An admin creates a wedding event.
+2. The admin uploads wedding photographs in bulk.
+3. The AI automatically detects faces and creates embeddings.
+4. The admin generates a QR code for the wedding.
+5. An attendee scans the QR code using a mobile phone.
+6. The attendee opens the website without installing an app.
+7. The attendee provides informed consent and enables the camera.
+8. The AI requests left, straight and right head movements, using a session-specific challenge.
+9. The Liveness Agent checks for possible photo, phone-screen and replay attacks.
+10. The Authorization Agent returns GREEN, RED or YELLOW.
+11. Failed verification displays up to three evidence-based reasons.
+12. Only a successfully authorized session proceeds to face matching.
+13. The Matching Agent retrieves the attendee's relevant wedding photographs.
+14. The attendee provides their name and verifies their email.
+15. The Gallery Agent displays a personalized photo gallery.
+16. The attendee can download individual photographs.
+17. The attendee can download selected photographs.
+18. The attendee can download all matched photographs as a ZIP.
+19. The attendee can request delivery through Gmail or the configured email provider.
+20. Large ZIP files are delivered through secure expiring download links.
+21. The admin can see the attendee's name, verified email and consented reference thumbnail in the access logs.
+22. The admin can inspect recognition, liveness, authorization, gallery, download and email events.
+23. The admin can inspect all relevant LangGraph agent executions.
+24. Security events and failures are logged.
+25. Unauthorized users cannot access another attendee's photographs.
+
+---
+
+# 26. IMPORTANT INSTRUCTIONS FOR THE AI DEVELOPMENT AGENT
+
+Do not create only a static UI or a demonstration dashboard.
+
+Build a genuinely functional application with a real backend, database, object storage integration, computer-vision services and agent workflows.
+
+Do not use fake AI verification results in the production implementation.
+
+If an external API key, model weight, email credential or cloud-storage credential is unavailable, implement the integration interface, provide a safe development mock clearly labelled as a mock, and document the exact configuration needed.
+
+Do not silently bypass liveness checks in production.
+
+Do not let an LLM invent face-match or anti-spoofing confidence scores.
+
+Use deterministic computer-vision services for biometric decisions and use LangGraph to orchestrate the workflow.
+
+Do not allow access to photographs before the required authorization checks pass.
+
+Provide:
+- Complete source code.
+- Database migrations.
+- API documentation.
+- Frontend and backend setup instructions.
+- Docker configuration.
+- Environment-variable template.
+- Automated tests.
+- Architecture documentation.
+- Deployment guide.
+- Privacy and security documentation.
+
+Build each phase, test it, and then continue to the next phase.
+
+The final goal is a fully functional, secure and scalable **WedSnap AI — AI-Powered Wedding Photo Retrieval and Smart Distribution Platform**.

@@ -1,0 +1,6 @@
+{
+  "name": "WedSnap AI",
+  "description": "AI-powered wedding photography platform with live face detection, active liveness verification, multi-agent workflow orchestration, personalized photo galleries, and secure ZIP & email delivery.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
