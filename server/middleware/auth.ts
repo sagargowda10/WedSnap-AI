@@ -4,10 +4,14 @@ import type { Request, Response, NextFunction } from 'express';
 
 export const ALLOWED_ADMIN_EMAIL = 'sagargowda7104@gmail.com';
 
-const IN_MEMORY_JWT_SECRET = crypto.randomBytes(32).toString('hex');
-
 export function getJwtSecret(): string {
-  return process.env.JWT_SECRET?.trim() || IN_MEMORY_JWT_SECRET;
+  const secret = process.env.JWT_SECRET?.trim();
+
+  if (!secret) {
+    throw new Error('JWT_SECRET environment variable is required');
+  }
+
+  return secret;
 }
 
 export interface AuthUserPayload {
